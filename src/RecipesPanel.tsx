@@ -21,10 +21,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function RecipesPanel() {
   const { Panel } = api.components;
   const { Button } = api.ui;
-  const { useCatalogStore, useSettings } = api.stores;
-  const photos = useCatalogStore((s) => s.photos);
-  const selectedIds = useCatalogStore((s) => s.selectedIds);
-  const activePhotoId = useCatalogStore((s) => s.activePhotoId);
+  const { useSettings } = api.stores;
+  const targets = api.catalog.useTargetPhotos();
   // Metadata embedding is a Preferences-only opt-in, as for the Export panel.
   const includeMetadata = useSettings((s) => s.exportIncludeMetadata);
   const includeLocation = useSettings((s) => s.exportIncludeLocation);
@@ -55,16 +53,6 @@ export function RecipesPanel() {
   const [progress, setProgress] = React.useState<RunProgress | null>(null);
   const [summary, setSummary] = React.useState<RunSummary | null>(null);
   const [status, setStatus] = React.useState<string | null>(null);
-
-  // The selection, else the single active photo.
-  const targets = React.useMemo(() => {
-    if (selectedIds.size > 0) return photos.filter((p) => selectedIds.has(p.id));
-    if (activePhotoId) {
-      const p = photos.find((ph) => ph.id === activePhotoId);
-      return p ? [p] : [];
-    }
-    return [];
-  }, [photos, selectedIds, activePhotoId]);
 
   const ticked = React.useMemo(() => recipes.filter((r) => r.ticked), [recipes]);
   const runnable = ticked.filter((r) => writable(stateOf(r)));
@@ -127,14 +115,14 @@ export function RecipesPanel() {
         return { recipe, reason: folderReason(recipe, folderStateOf(recipe, fresh)) ?? "no folder chosen yet" };
       });
       const done = await runRecipes(
-        { exportPhotos: api.export.exportPhotos, pathOf: api.project.pathOf },
+        { exportPhotos: api.export.exportPhotos, pathOf: api.project.pathOf, describeResult: api.export.describeResult },
         targets,
         entries,
         setProgress,
         run.signal,
       );
       setSummary(done);
-      setStatus(runStatus(done));
+      setStatus(runStatus(done, api.export.describeResult));
     } catch (e) {
       setStatus(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -158,9 +146,9 @@ export function RecipesPanel() {
         : `${plural(targets.length, "photo")} with ${plural(runnable.length, "recipe")}: ${plural(files, "file")}.`;
 
   const chooseLink = (recipe: Recipe) => (
-    <button onClick={() => void chooseFolder(recipe)} aria-label={`Choose the folder for ${recipe.name}`} className={cls.link}>
+    <Button variant="ghost" size="sm" onClick={() => void chooseFolder(recipe)} aria-label={`Choose the folder for ${recipe.name}`}>
       Choose...
-    </button>
+    </Button>
   );
 
   return (
@@ -199,13 +187,13 @@ export function RecipesPanel() {
             </p>
           ))}
         <div className={cls.actions}>
-          <button onClick={() => void handleRun()} disabled={!canRun} className={cls.exportButton}>
+          <Button variant="primary" full onClick={() => void handleRun()} disabled={!canRun}>
             {busy && progress
               ? `Exporting ${progress.done}/${progress.total}...`
               : files > 0
                 ? `Export ${files}`
                 : "Export"}
-          </button>
+          </Button>
           {busy && (
             <Button size="sm" onClick={cancelRun} disabled={cancelling}>
               Cancel
@@ -227,13 +215,16 @@ export function RecipesPanel() {
                 <li key={recipeId} className={cls.recipeRow}>
                   <span className={cls.grow}>{line}</span>
                   {revealPath && (
-                    <button
-                      onClick={() => void api.project.reveal(revealPath)}
-                      aria-label={`Open the ${name} folder`}
-                      className={`${cls.fixed} ${cls.link}`}
-                    >
-                      Open Folder
-                    </button>
+                    <span className={cls.fixed}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void api.project.reveal(revealPath)}
+                        aria-label={`Open the ${name} folder`}
+                      >
+                        Open Folder
+                      </Button>
+                    </span>
                   )}
                   {needsFolder && recipe && <span className={cls.fixed}>{chooseLink(recipe)}</span>}
                 </li>

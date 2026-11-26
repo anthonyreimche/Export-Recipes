@@ -9,7 +9,6 @@
 // names, numbers and writes the files; a recipe that can't run, or stops, says
 // why, and the others run.
 
-import { exportStatus, shortfalls } from "./export-status";
 import { openSubfolder, sameDestination } from "./folders";
 import { namesMatch } from "./naming";
 import type { Recipe } from "./recipe";
@@ -136,6 +135,7 @@ export interface RunDeps {
     options?: ExportPhotosOptions,
   ) => Promise<ExportResult[]>;
   pathOf: PathOf;
+  describeResult: (result: ExportResult) => string;
 }
 
 /** core's wording for the one stop no other folder helps with. */
@@ -226,7 +226,7 @@ export async function runRecipes(
       outcomes[at] = {
         recipeId: job.recipe.id,
         name: job.recipe.name,
-        line: `${job.recipe.name}: ${exportStatus(result)}`,
+        line: `${job.recipe.name}: ${deps.describeResult(result)}`,
         exported: result.exported,
         notExported,
         revealPath: result.exported > 0 ? deps.pathOf(dir) : null,
@@ -244,13 +244,14 @@ export async function runRecipes(
   return summary;
 }
 
-/** The run's line for the person, worded as the Export panel words one export. */
-export function runStatus(summary: RunSummary): string {
-  const files = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
-  let msg: string;
-  if (summary.cancelled) {
-    msg = summary.exported === 0 ? "Cancelled before exporting any files." : `Cancelled after exporting ${files(summary.exported)}.`;
-  } else if (summary.failed === 0) msg = `Exported ${files(summary.exported)}.`;
-  else msg = `Exported ${summary.exported}; ${summary.failed} could not be exported.`;
-  return msg + shortfalls(summary);
+/** The run's line for the person: the whole run worded as core words one export. */
+export function runStatus(summary: RunSummary, describeResult: (result: ExportResult) => string): string {
+  return describeResult({
+    exported: summary.exported,
+    failed: Array.from({ length: summary.failed }, () => ""),
+    cancelled: summary.cancelled ? true : undefined,
+    degradedTo8Bit: summary.degradedTo8Bit,
+    reducedPrecision: summary.reducedPrecision,
+    withoutStages: summary.withoutStages,
+  });
 }

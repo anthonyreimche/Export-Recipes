@@ -26,7 +26,7 @@ describe("activate", () => {
     const rig = fakeApi();
     activate(rig.api);
     expect(rig.stylesheets.map((s) => s.id)).toEqual([STYLESHEET_ID]);
-    expect(rig.stylesheets[0].css).toContain("var(--color-slider-fill)");
+    expect(rig.stylesheets[0].css).toContain("font-family: var(--font-code)");
   });
 
   it("names its contributions under the manifest's id, at one version in both manifests", () => {

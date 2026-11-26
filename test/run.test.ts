@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { newRecipe, type Recipe, type RecipeSeed } from "../src/recipe";
 import { exportSettingsFor, planJobs, runRecipes, runStatus, type RunJob, type RunProgress, type SkippedRecipe } from "../src/run";
 import type { CatalogPhoto, ExportJob, ExportPhotosOptions, ExportProgress, ExportResult } from "../src/safelight";
-import { RESULT, fakeDir, photo, type FakeDir } from "./support/fake-api";
+import { RESULT, describeResult, fakeDir, photo, type FakeDir } from "./support/fake-api";
 
 const SEED: RecipeSeed = {
   exportFormat: "image/jpeg",
@@ -143,7 +143,7 @@ describe("a run", () => {
     const root = fakeDir("Out", "D:\\Out");
     const fx = fakeExport(everyPhoto);
     const summary = await runRecipes(
-      { exportPhotos: fx.exportPhotos, pathOf },
+      { exportPhotos: fx.exportPhotos, pathOf, describeResult },
       [A, B],
       [job(recipe("archive", { format: "image/tiff" }), root), job(recipe("web", { subfolder: "2026/Web" }), root)],
       () => undefined,
@@ -162,7 +162,7 @@ describe("a run", () => {
       ["ARCHIVE", "ARCHIVE: Exported 2 photos.", "D:\\Out", false],
       ["WEB", "WEB: Exported 2 photos.", "D:\\Out/2026/Web", false],
     ]);
-    expect(runStatus(summary)).toBe("Exported 4 files.");
+    expect(runStatus(summary, describeResult)).toBe("Exported 4 photos.");
   });
 
   it("counts progress over the whole run, naming the recipe of each file", async () => {
@@ -173,7 +173,7 @@ describe("a run", () => {
         for (const k of c.jobs.keys()) onProgress?.({ done: ++done, total: c.photos.length * c.jobs.length, filename: p.filename, job: k });
       return everyPhoto(c);
     });
-    await runRecipes({ exportPhotos: fx.exportPhotos, pathOf }, [A, B], [job(recipe("one")), job(recipe("two"))], (p) => seen.push(p), new AbortController().signal);
+    await runRecipes({ exportPhotos: fx.exportPhotos, pathOf, describeResult }, [A, B], [job(recipe("one")), job(recipe("two"))], (p) => seen.push(p), new AbortController().signal);
     expect(seen.map((p) => `${p.recipe} ${p.index}/${p.count} ${p.done}/${p.total}`)).toEqual([
       "ONE 1/2 0/4",
       "ONE 1/2 1/4",
@@ -192,23 +192,23 @@ describe("a run", () => {
         { ...RESULT, exported: 0, cancelled: true as const },
       ];
     });
-    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf }, [A, B], [job(recipe("one")), job(recipe("two"))], () => undefined, run.signal);
+    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf, describeResult }, [A, B], [job(recipe("one")), job(recipe("two"))], () => undefined, run.signal);
     expect(fx.calls[0].signal).toBe(run.signal);
     expect(summary.cancelled).toBe(true);
     expect(summary.outcomes.map((o) => o.line)).toEqual([
       "ONE: Cancelled after exporting 1 photo.",
       "TWO: Cancelled before exporting any photos.",
     ]);
-    expect(runStatus(summary)).toBe("Cancelled after exporting 1 file.");
+    expect(runStatus(summary, describeResult)).toBe("Cancelled after exporting 1 photo.");
   });
 
   it("runs nothing once cancelled before it starts", async () => {
     const run = new AbortController();
     run.abort();
     const fx = fakeExport(everyPhoto);
-    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf }, [A], [job(recipe("one"))], () => undefined, run.signal);
+    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf, describeResult }, [A], [job(recipe("one"))], () => undefined, run.signal);
     expect(fx.calls).toEqual([]);
-    expect(runStatus(summary)).toBe("Cancelled before exporting any files.");
+    expect(runStatus(summary, describeResult)).toBe("Cancelled before exporting any photos.");
   });
 
   it("runs the others when a recipe's folder can't be used, its subfolder can't be made or it stops on a full disk", async () => {
@@ -219,7 +219,7 @@ describe("a run", () => {
     ]);
     const skipped: SkippedRecipe = { recipe: recipe("gone"), reason: "the folder D:\\Old isn't there any more" };
     const summary = await runRecipes(
-      { exportPhotos: fx.exportPhotos, pathOf },
+      { exportPhotos: fx.exportPhotos, pathOf, describeResult },
       [A, B],
       [skipped, job(recipe("two", { subfolder: "Web" }), locked), job(recipe("three")), job(recipe("four"))],
       () => undefined,
@@ -234,12 +234,12 @@ describe("a run", () => {
     ]);
     expect(summary.exported).toBe(3);
     expect(summary.failed).toBe(5);
-    expect(runStatus(summary)).toBe("Exported 3; 5 could not be exported.");
+    expect(runStatus(summary, describeResult)).toBe("Exported 3; 5 could not be exported.");
   });
 
   it("offers no other folder for a graphics driver reset", async () => {
     const fx = fakeExport(() => [{ ...RESULT, exported: 0, failed: ["a.RAF"], stopped: "the graphics driver reset" }]);
-    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf }, [A], [job(recipe("one"))], () => undefined, new AbortController().signal);
+    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf, describeResult }, [A], [job(recipe("one"))], () => undefined, new AbortController().signal);
     expect(summary.outcomes[0].needsFolder).toBe(false);
   });
 
@@ -247,7 +247,7 @@ describe("a run", () => {
     const fx = fakeExport(() => {
       throw new Error("WebGL is unavailable");
     });
-    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf }, [A, B], [job(recipe("one")), job(recipe("two"))], () => undefined, new AbortController().signal);
+    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf, describeResult }, [A, B], [job(recipe("one")), job(recipe("two"))], () => undefined, new AbortController().signal);
     expect(summary.outcomes.map((o) => o.line)).toEqual(["ONE: Export failed: WebGL is unavailable", "TWO: Export failed: WebGL is unavailable"]);
     expect(summary.failed).toBe(4);
   });
@@ -255,7 +255,7 @@ describe("a run", () => {
   it("calls core not at all when no recipe can run", async () => {
     const fx = fakeExport(everyPhoto);
     const summary = await runRecipes(
-      { exportPhotos: fx.exportPhotos, pathOf },
+      { exportPhotos: fx.exportPhotos, pathOf, describeResult },
       [A],
       [{ recipe: recipe("one"), reason: "no folder chosen yet" }],
       () => undefined,
@@ -270,7 +270,7 @@ describe("a run", () => {
       { ...RESULT, exported: 1, failed: ["b.RAF"], failures: [{ filename: "b.RAF", reason: "The original isn't available." }] },
       { ...RESULT, exported: 1, failed: ["a.RAF"] },
     ]);
-    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf }, [A, B], [job(recipe("web")), job(recipe("proofs"))], () => undefined, new AbortController().signal);
+    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf, describeResult }, [A, B], [job(recipe("web")), job(recipe("proofs"))], () => undefined, new AbortController().signal);
     expect(summary.failures).toEqual([
       { filename: "WEB: b.RAF", reason: "The original isn't available." },
       { filename: "PROOFS: a.RAF", reason: "render failed" },
@@ -279,9 +279,22 @@ describe("a run", () => {
 
   it("adds what fell short of what a recipe asked for", async () => {
     const fx = fakeExport((c) => c.jobs.map(() => ({ ...RESULT, exported: 2, degradedTo8Bit: 1, reducedPrecision: 1, withoutStages: 2 })));
-    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf }, [A, B], [job(recipe("one")), job(recipe("two"))], () => undefined, new AbortController().signal);
-    expect(runStatus(summary)).toBe(
-      "Exported 4 files. 2 exported as 8-bit (device can't render 16-bit). 2 exported at reduced 16-bit precision (device can't render full precision). 4 exported without an extension's effect (it couldn't run on this graphics card).",
+    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf, describeResult }, [A, B], [job(recipe("one")), job(recipe("two"))], () => undefined, new AbortController().signal);
+    expect(runStatus(summary, describeResult)).toBe(
+      "Exported 4 photos. 2 exported as 8-bit (device can't render 16-bit). 2 exported at reduced 16-bit precision (device can't render full precision). 4 exported without an extension's effect (it couldn't run on this graphics card).",
     );
+  });
+
+  it("words the run's line, and each recipe's, with the describeResult it is handed", async () => {
+    const fx = fakeExport((c) => c.jobs.map(() => ({ ...RESULT, exported: 2 })));
+    const words: string[] = [];
+    const describe = (r: ExportResult) => {
+      words.push(`${r.exported}/${r.failed.length}/${r.cancelled === true}`);
+      return `core says ${r.exported}`;
+    };
+    const summary = await runRecipes({ exportPhotos: fx.exportPhotos, pathOf, describeResult: describe }, [A, B], [job(recipe("one")), job(recipe("two"))], () => undefined, new AbortController().signal);
+    expect(summary.outcomes.map((o) => o.line)).toEqual(["ONE: core says 2", "TWO: core says 2"]);
+    expect(runStatus(summary, describe)).toBe("core says 4");
+    expect(words.at(-1)).toBe("4/0/false");
   });
 });

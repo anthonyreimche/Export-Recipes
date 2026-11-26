@@ -4,10 +4,10 @@
 
 import { React, api } from "./rt";
 import type { ExportProcessorField } from "./safelight";
-import { cls, optClass } from "./styles";
+import { cls } from "./styles";
 
-/** One settings field of an export processor, drawn as the Export panel draws
- *  it (toggles, sliders, text inputs, button-group selects). */
+/** One settings field of an export processor, drawn with the app's own
+ *  controls (toggles, sliders, text inputs, segmented selects). */
 export function ProcessorFieldRow({
   field,
   value,
@@ -18,15 +18,11 @@ export function ProcessorFieldRow({
   onChange: (v: unknown) => void;
 }) {
   const { Slider } = api.components;
+  const { Toggle, TextInput, SegmentedControl } = api.ui;
 
   if (field.type === "boolean") {
     const checked = typeof value === "boolean" ? value : field.default;
-    return (
-      <label className={cls.toggleRow}>
-        <span className={cls.toggleLabel}>{field.label}</span>
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className={cls.checkbox} />
-      </label>
-    );
+    return <Toggle label={field.label} checked={checked} onChange={onChange} />;
   }
 
   if (field.type === "number") {
@@ -49,13 +45,7 @@ export function ProcessorFieldRow({
     return (
       <label className={cls.stack}>
         <span className={cls.fieldLabel}>{field.label}</span>
-        <input
-          type="text"
-          value={str}
-          placeholder={field.placeholder}
-          onChange={(e) => onChange(e.target.value)}
-          className={cls.textInput}
-        />
+        <TextInput value={str} placeholder={field.placeholder} onChange={onChange} />
       </label>
     );
   }
@@ -64,13 +54,7 @@ export function ProcessorFieldRow({
   return (
     <div className={cls.stack}>
       <span className={cls.fieldLabel}>{field.label}</span>
-      <div className={cls.choices}>
-        {field.options.map((opt) => (
-          <button key={opt.value} onClick={() => onChange(opt.value)} className={optClass(sel === opt.value)}>
-            {opt.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl size="sm" value={sel} onChange={onChange} options={field.options} />
     </div>
   );
 }

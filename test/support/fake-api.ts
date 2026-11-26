@@ -1,7 +1,10 @@
 // A stand-in Safelight API over real React and zustand, with only what this
 // extension uses: reading any other member throws, naming it. The catalogue,
 // Preferences and registry are real stores; Panel, Slider, ResolutionControl,
-// Button and Select are small accessible stand-ins for core's components;
+// Button, Select, Toggle, TextInput and SegmentedControl are small accessible
+// stand-ins for core's components (the segmented control marks its chosen
+// option with aria-pressed so tests can read it); describeResult is core's
+// wording of a finished export (src/modules/export/export-image.ts);
 // `api.export`, `api.project` and the confirm dialogue record their calls and
 // answer with what the test queued; kept folders live in `kept`, by token. `api.settings` is one in-memory record that
 // notifies its listeners as core's does, in this window and from "another".
@@ -24,9 +27,12 @@ import type {
   PanelProps,
   RegistryState,
   SafelightAPI,
+  SegmentedControlProps,
   SelectProps,
   SliderProps,
   StylesheetContribution,
+  TextInputProps,
+  ToggleProps,
 } from "../../src/safelight";
 
 type FakeCatalog = Pick<CatalogState, "photos" | "selectedIds" | "activePhotoId">;
@@ -105,6 +111,26 @@ export const photo = (id: string): CatalogPhoto => ({
   exif: {},
 });
 
+/** Core's wording of a finished export, as `api.export.describeResult` gives it. */
+export function describeResult(result: ExportResult): string {
+  const photos = `${result.exported} photo${result.exported === 1 ? "" : "s"}`;
+  const when = result.exported === 0 ? "before exporting any photos" : `after exporting ${photos}`;
+  let msg: string;
+  if (result.stopped) msg = `Stopped: ${result.stopped}, ${when}.`;
+  else if (result.cancelled) msg = `Cancelled ${when}.`;
+  else if (result.failed.length === 0) msg = `Exported ${photos}.`;
+  else msg = `Exported ${result.exported}; ${result.failed.length} could not be exported.`;
+  if (result.degradedTo8Bit > 0) msg += ` ${result.degradedTo8Bit} exported as 8-bit (device can't render 16-bit).`;
+  if (result.reducedPrecision > 0) {
+    msg += ` ${result.reducedPrecision} exported at reduced 16-bit precision (device can't render full precision).`;
+  }
+  if (result.withoutStages) {
+    msg += ` ${result.withoutStages} exported without an extension's effect (it couldn't run on this graphics card).`;
+  }
+  if (result.zipFellBack) msg += " ZIP exceeded 4 GiB; delivered as individual files.";
+  return msg;
+}
+
 export const RESULT: ExportResult = { exported: 0, failed: [], degradedTo8Bit: 0, reducedPrecision: 0 };
 
 /** One exportPhotos call with a list of jobs. */
@@ -170,6 +196,11 @@ function emptyRegistry(): RegistryState {
     librarySorts: {},
     stylesheets: {},
     modules: {},
+    thumbnailBadges: {},
+    commands: {},
+    topBarButtons: {},
+    windows: {},
+    layoutMenus: {},
   };
 }
 
@@ -201,8 +232,46 @@ function FakeResolutionControl({ value, onChange }: { value: number | null; onCh
   return React.createElement("div", null, option(null, "Original"), option(2048, "2048 px"));
 }
 
-function FakeButton({ variant: _variant, size: _size, active: _active, full: _full, type = "button", ...rest }: ButtonProps) {
-  return React.createElement("button", { type, ...rest });
+function FakeButton({ variant: _variant, size: _size, active, full: _full, type = "button", ...rest }: ButtonProps) {
+  return React.createElement("button", { type, "aria-pressed": active, ...rest });
+}
+
+function FakeToggle({ checked, onChange, label, ariaLabel }: ToggleProps) {
+  return React.createElement(
+    "label",
+    null,
+    label != null ? React.createElement("span", null, label) : null,
+    React.createElement("button", {
+      type: "button",
+      role: "switch",
+      "aria-checked": checked,
+      "aria-label": ariaLabel ?? (typeof label === "string" ? label : undefined),
+      onClick: () => onChange(!checked),
+    }),
+  );
+}
+
+function FakeTextInput({ value, onChange, ...rest }: TextInputProps) {
+  return React.createElement("input", {
+    type: "text",
+    value,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value),
+    ...rest,
+  });
+}
+
+function FakeSegmentedControl({ value, onChange, options }: SegmentedControlProps) {
+  return React.createElement(
+    "div",
+    null,
+    options.map((o) =>
+      React.createElement(
+        "button",
+        { key: o.value, type: "button", title: o.title, "aria-pressed": value === o.value, onClick: () => onChange(o.value) },
+        o.label,
+      ),
+    ),
+  );
 }
 
 function FakeSelect({ value, onChange, options = [], ariaLabel }: SelectProps) {
@@ -278,13 +347,27 @@ export function fakeApi({
       },
       Button: FakeButton,
       Select: FakeSelect,
+      Toggle: FakeToggle,
+      TextInput: FakeTextInput,
+      SegmentedControl: FakeSegmentedControl,
       confirmDialog: async (options: ConfirmDialogOptions) => {
         confirms.push(options);
         return confirmAnswers.shift() ?? true;
       },
     },
     components: { Panel: FakePanel, Slider: FakeSlider, ResolutionControl: FakeResolutionControl },
-    stores: { useCatalogStore: catalog, useSettings: prefsStore },
+    stores: { useSettings: prefsStore },
+    catalog: {
+      useTargetPhotos: (): CatalogPhoto[] => {
+        const all = catalog((s) => s.photos);
+        const ids = catalog((s) => s.selectedIds);
+        const activeId = catalog((s) => s.activePhotoId);
+        return React.useMemo(
+          () => (ids.size > 0 ? all.filter((p) => ids.has(p.id)) : all.filter((p) => p.id === activeId)),
+          [all, ids, activeId],
+        );
+      },
+    },
     registry: { use: <T>(selector: (s: RegistryState) => T): T => registry(selector) },
     settings: {
       get: <T>(key: string, fallback: T): T => (key in values ? (values[key] as T) : fallback),
@@ -307,6 +390,7 @@ export function fakeApi({
         if (answer instanceof Error) return Promise.reject(answer);
         return Promise.resolve(answer ?? jobs.map(() => ({ ...RESULT, exported: targets.length })));
       },
+      describeResult,
       proPhotoAt8Bit: (s: Pick<ExportSettings, "format" | "tiffBitDepth" | "pngBitDepth" | "colorSpace">): boolean => {
         const asks16 = (s.format === "image/tiff" && s.tiffBitDepth === 16) || (s.format === "image/png" && s.pngBitDepth === 16);
         return s.colorSpace === "prophoto-rgb" && !asks16;

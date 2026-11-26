@@ -15,7 +15,7 @@ import {
   type RecipeSeed,
 } from "./recipe";
 import { React, api } from "./rt";
-import { cls, optClass } from "./styles";
+import { cls } from "./styles";
 
 type Naming = { mode: "new" } | { mode: "rename"; id: string };
 
@@ -31,6 +31,7 @@ export function RecipeList({
   update: (change: (recipes: Recipe[]) => Recipe[]) => void;
 }) {
   const { Panel } = api.components;
+  const { Button, TextInput, Toggle } = api.ui;
   const [naming, setNaming] = React.useState<Naming | null>(null);
   const [name, setName] = React.useState("");
 
@@ -87,46 +88,41 @@ export function RecipeList({
         <div className={cls.stack}>
           {recipes.map((r, i) => (
             <div key={r.id} className={cls.recipeRow}>
-              <input
-                type="checkbox"
-                checked={r.ticked}
-                onChange={(e) => tick(r, e.target.checked)}
-                aria-label={`Export with ${r.name}`}
-                className={cls.checkbox}
-              />
-              <button
-                onClick={() => onSelect(r.id)}
-                aria-pressed={selected?.id === r.id}
-                className={`${cls.nameChip} ${optClass(selected?.id === r.id)}`}
-              >
-                {r.name}
-              </button>
-              <button
+              <Toggle checked={r.ticked} onChange={(ticked) => tick(r, ticked)} ariaLabel={`Export with ${r.name}`} />
+              <div className={cls.nameChip}>
+                <Button size="sm" full active={selected?.id === r.id} onClick={() => onSelect(r.id)}>
+                  {r.name}
+                </Button>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => update((list) => moveRecipe(list, r.id, -1))}
                 disabled={i === 0}
                 aria-label={`Move ${r.name} up`}
                 title="Move up"
-                className={cls.rowButton}
               >
                 {"↑"}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => update((list) => moveRecipe(list, r.id, 1))}
                 disabled={i === recipes.length - 1}
                 aria-label={`Move ${r.name} down`}
                 title="Move down"
-                className={cls.rowButton}
               >
                 {"↓"}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => void remove(r)}
                 aria-label={`Delete ${r.name}`}
                 title="Delete recipe"
-                className={cls.rowButton}
               >
                 {"×"}
-              </button>
+              </Button>
             </div>
           ))}
         </div>
@@ -141,39 +137,39 @@ export function RecipeList({
               saveName();
             }}
           >
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Recipe name"
-              aria-label="Recipe name"
-              autoFocus
-              className={`${cls.textInput} ${cls.nameInput}`}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setNaming(null);
-              }}
-            />
-            <button type="submit" disabled={name.trim() === "" || error !== null} className={cls.save}>
+            <div className={cls.nameInput}>
+              <TextInput
+                value={name}
+                onChange={setName}
+                placeholder="Recipe name"
+                aria-label="Recipe name"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setNaming(null);
+                }}
+              />
+            </div>
+            <Button type="submit" size="sm" disabled={name.trim() === "" || error !== null}>
               Save
-            </button>
+            </Button>
           </form>
           {error && <p className={`${cls.note} ${cls.hintClose}`}>{error}</p>}
         </>
       ) : (
         <div className={cls.tools}>
-          <button onClick={() => openNaming({ mode: "new" }, "")} className={cls.saveOpen}>
+          <Button size="sm" onClick={() => openNaming({ mode: "new" }, "")}>
             New...
-          </button>
-          <button onClick={() => selected && duplicate(selected)} disabled={!selected} className={cls.saveOpen}>
+          </Button>
+          <Button size="sm" onClick={() => selected && duplicate(selected)} disabled={!selected}>
             Duplicate
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             onClick={() => selected && openNaming({ mode: "rename", id: selected.id }, selected.name)}
             disabled={!selected}
-            className={cls.saveOpen}
           >
             Rename...
-          </button>
+          </Button>
         </div>
       )}
     </Panel>

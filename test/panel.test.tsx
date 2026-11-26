@@ -92,7 +92,7 @@ describe("the recipe list", () => {
     await click("Save");
     const [web] = stored(rig);
     expect(web).toMatchObject({ name: "Web", ticked: true, longEdge: 2048, colorSpace: "display-p3", format: "image/jpeg" });
-    expect(button("Web").className).toContain("export-recipes-opt-active");
+    expect(button("Web").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("region", { name: "Format" })).not.toBeNull();
   });
 
@@ -130,7 +130,7 @@ describe("the recipe list", () => {
     expect(list.map((r) => r.name)).toEqual(["Web", "Web copy", "Archive"]);
     expect(list[1]).toMatchObject({ format: "image/webp", longEdge: 1600 });
     expect(list[1].id).not.toBe("web");
-    expect(button("Web copy").className).toContain("export-recipes-opt-active");
+    expect(button("Web copy").getAttribute("aria-pressed")).toBe("true");
     expect(list[1].folder).toEqual(OUT);
     expect(await within(screen.getByRole("region", { name: "Destination" })).findByText("Out")).not.toBeNull();
   });
@@ -161,8 +161,8 @@ describe("the recipe list", () => {
 
   it("ticks and unticks a recipe for the next run", () => {
     const rig = mount({ recipes: [stock("web", "Web")] });
-    const tick = screen.getByRole<HTMLInputElement>("checkbox", { name: "Export with Web" });
-    expect(tick.checked).toBe(true);
+    const tick = screen.getByRole("switch", { name: "Export with Web" });
+    expect(tick.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(tick);
     expect(stored(rig)[0].ticked).toBe(false);
   });
@@ -183,7 +183,6 @@ describe("editing a recipe", () => {
     fireEvent.click(button("2048 px"));
     fireEvent.change(screen.getByRole("combobox", { name: "Colour space" }), { target: { value: "adobe-rgb" } });
     fireEvent.click(button("Output Sharpening"));
-    expect(screen.getByText("Off. Increase amount to sharpen after resize.")).not.toBeNull();
     fireEvent.change(screen.getByRole("slider", { name: "Amount" }), { target: { value: "40" } });
     const [web, archive] = stored(rig);
     expect(archive).toMatchObject({ format: "image/tiff", tiffBitDepth: 8, longEdge: 2048, colorSpace: "adobe-rgb", sharpenAmount: 40 });
@@ -232,7 +231,7 @@ describe("editing a recipe", () => {
     fireEvent.click(button("Filename"));
     fireEvent.click(button("By date"));
     expect(stored(rig)[0].filenameTemplate).toBe("{year}-{month}-{filename}");
-    expect(button("By date").className).toContain("export-recipes-opt-active");
+    expect(button("By date").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("keeps each export processor's fields per recipe", () => {
@@ -251,7 +250,7 @@ describe("editing a recipe", () => {
     };
     act(() => rig.registry.setState({ exportProcessors: processors }));
     fireEvent.click(button("Watermark"));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Enabled" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Enabled" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "AR" } });
     const [web, archive] = stored(rig);
     expect(web.processorSettings).toEqual({ "ext.mark": { enabled: true, text: "AR" } });
@@ -404,7 +403,7 @@ describe("a run", () => {
     expect(exportButton().disabled).toBe(true);
     act(() => rig.catalog.setState({ selectedIds: new Set(["a", "b"]) }));
     expect(screen.getByText("Tick one or more recipes to export with.")).not.toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Export with Web" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Export with Web" }));
     expect(screen.getByText("2 photos with 1 recipe: 2 files.")).not.toBeNull();
   });
 
@@ -431,7 +430,7 @@ describe("a run", () => {
       ["image/tiff", null, "D:\\Out"],
     ]);
     expect(rig.exports[0].jobs[0].settings).toMatchObject({ delivery: "folder", includeMetadata: true, includeLocation: false });
-    expect(status()).toBe("Exported 4 files.");
+    expect(status()).toBe("Exported 4 photos.");
     expect(screen.getByText("Web: Exported 2 photos.")).not.toBeNull();
     expect(screen.getByText("Archive: Exported 2 photos.")).not.toBeNull();
     await click("Open the Web folder");
@@ -459,7 +458,7 @@ describe("a run", () => {
         { ...RESULT, exported: 1, cancelled: true },
       ]),
     );
-    expect(status()).toBe("Cancelled after exporting 2 files.");
+    expect(status()).toBe("Cancelled after exporting 2 photos.");
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(exportButton().textContent).toBe("Export 4");
   });

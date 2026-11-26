@@ -11,11 +11,15 @@ import { COLOR_SPACES, FORMATS, QUALITY, SHARPEN_AMOUNT, SHARPEN_RADIUS, type Re
 import { ProcessorFieldRow } from "./ProcessorFieldRow";
 import { React, api } from "./rt";
 import type { ExportProcessorField } from "./safelight";
-import { cls, optClass } from "./styles";
+import { cls } from "./styles";
 
-const BIT_DEPTHS: { value: 8 | 16; label: string }[] = [
-  { value: 8, label: "8-bit" },
-  { value: 16, label: "16-bit" },
+const BIT_DEPTHS = [
+  { value: "8", label: "8-bit", title: "8-bit is smaller and universally compatible." },
+  {
+    value: "16",
+    label: "16-bit",
+    title: "16-bit keeps the full editing precision for further work. Output sharpening is applied at 8-bit only.",
+  },
 ];
 
 /** The photo the example file name is shown for while none is selected. */
@@ -45,7 +49,7 @@ export function RecipeEditor({
   example: NamedPhoto | undefined;
 }) {
   const { Panel, Slider, ResolutionControl } = api.components;
-  const { Select } = api.ui;
+  const { Select, Button, TextInput, SegmentedControl } = api.ui;
 
   const rawProcessors = api.registry.use((s) => s.exportProcessors);
   const rawTemplates = api.registry.use((s) => s.filenameTemplates);
@@ -77,47 +81,24 @@ export function RecipeEditor({
   return (
     <>
       <Panel title="Format">
-        <div className={cls.segments}>
-          {FORMATS.map((f) => (
-            <button
-              key={f.value}
-              onClick={() => change({ format: f.value })}
-              aria-pressed={format === f.value}
-              className={`${cls.grow} ${optClass(format === f.value)}`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          value={format}
+          onChange={(v) => change({ format: FORMATS.find((f) => f.value === v)?.value ?? format })}
+          options={FORMATS}
+        />
         {bandsAt8Bit && (
           <div className={cls.warning}>
             <p className={`${cls.grow} ${cls.note}`}>ProPhoto at 8 bits can band in smooth gradients.</p>
-            <button onClick={() => change({ format: "image/tiff", tiffBitDepth: 16 })} className={`${cls.fixed} ${optClass(false)}`}>
+            <Button size="sm" onClick={() => change({ format: "image/tiff", tiffBitDepth: 16 })}>
               Use 16-bit TIFF
-            </button>
+            </Button>
           </div>
         )}
       </Panel>
 
       {hasBitDepth && (
         <Panel title="Bit Depth">
-          <div className={cls.segments}>
-            {BIT_DEPTHS.map((d) => (
-              <button
-                key={d.value}
-                onClick={() => setBitDepth(d.value)}
-                aria-pressed={bitDepth === d.value}
-                className={`${cls.grow} ${optClass(bitDepth === d.value)}`}
-              >
-                {d.label}
-              </button>
-            ))}
-          </div>
-          <p className={`${cls.note} ${cls.hint}`}>
-            {bitDepth === 16
-              ? "16-bit keeps the full editing precision for further work. Output sharpening is applied at 8-bit only."
-              : "8-bit is smaller and universally compatible."}
-          </p>
+          <SegmentedControl value={String(bitDepth)} onChange={(v) => setBitDepth(v === "16" ? 16 : 8)} options={BIT_DEPTHS} />
         </Panel>
       )}
 
@@ -136,8 +117,9 @@ export function RecipeEditor({
       )}
 
       <Panel title="Resolution">
-        <ResolutionControl variant="panel" value={recipe.longEdge} onChange={(longEdge) => change({ longEdge })} />
-        <p className={`${cls.note} ${cls.hint}`}>Long edge. Output is capped at the largest decodable size.</p>
+        <div title="Long edge. Output is capped at the largest decodable size.">
+          <ResolutionControl variant="panel" value={recipe.longEdge} onChange={(longEdge) => change({ longEdge })} />
+        </div>
       </Panel>
 
       <Panel title="Colour Space">
@@ -150,8 +132,8 @@ export function RecipeEditor({
           ariaLabel="Colour space"
           className="w-full"
           options={COLOR_SPACES}
+          title="sRGB suits the web; Adobe RGB and ProPhoto keep a wider gamut for print."
         />
-        <p className={`${cls.note} ${cls.hint}`}>sRGB suits the web; Adobe RGB and ProPhoto keep a wider gamut for print.</p>
       </Panel>
 
       <Panel title="Output Sharpening" defaultOpen={false}>
@@ -173,9 +155,6 @@ export function RecipeEditor({
           defaultValue={SHARPEN_RADIUS.default}
           onChange={(sharpenRadius) => change({ sharpenRadius })}
         />
-        {recipe.sharpenAmount === 0 && (
-          <p className={`${cls.note} ${cls.hintClose}`}>Off. Increase amount to sharpen after resize.</p>
-        )}
       </Panel>
 
       <Panel title="Destination">
@@ -183,68 +162,61 @@ export function RecipeEditor({
           {writesTo ? (
             <>
               Saving to <span className={cls.dest}>{writesTo.name}</span>.{" "}
-              <button onClick={chooseFolder} className={cls.link}>
+              <Button variant="ghost" size="sm" onClick={chooseFolder}>
                 Change...
-              </button>
+              </Button>
             </>
           ) : (
             <>
               {folder.kind === "none" ? "No folder chosen yet." : `${capitalize(problem ?? "")}.`}{" "}
-              <button onClick={chooseFolder} className={cls.link}>
+              <Button variant="ghost" size="sm" onClick={chooseFolder}>
                 Choose...
-              </button>
+              </Button>
             </>
           )}
         </p>
         <label className={`${cls.stack} ${cls.hint}`}>
           <span className={cls.fieldLabel}>Subfolder</span>
-          <input
-            type="text"
+          <TextInput
             value={recipe.subfolder}
             placeholder="None"
-            onChange={(e) => change({ subfolder: e.target.value })}
-            className={cls.textInput}
+            title="Made inside the folder if it isn't there. Use / for a folder inside another."
+            onChange={(subfolder) => change({ subfolder })}
           />
         </label>
-        <p className={`${cls.note} ${cls.hintClose}`}>
-          {subError ?? "Made inside the folder if it isn't there. Use / for a folder inside another."}
-        </p>
+        {subError && <p className={`${cls.note} ${cls.hintClose}`}>{subError}</p>}
         {folderPath && (
-          <button onClick={() => void api.project.reveal(folderPath)} className={cls.reveal}>
+          <Button size="sm" full onClick={() => void api.project.reveal(folderPath)}>
             Open Folder
-          </button>
+          </Button>
         )}
       </Panel>
 
       <Panel title="Filename" defaultOpen={false}>
         <div className={cls.stack}>
-          <button
-            onClick={() => change({ filenameTemplate: "" })}
-            className={`${cls.left} ${optClass(recipe.filenameTemplate === "")}`}
-          >
+          <Button full active={recipe.filenameTemplate === ""} onClick={() => change({ filenameTemplate: "" })}>
             Default
-          </button>
+          </Button>
           {templates.map((t) => (
-            <button
+            <Button
               key={t.id}
+              full
+              active={recipe.filenameTemplate === t.template}
+              title={t.template}
               onClick={() => change({ filenameTemplate: t.template })}
-              className={`${cls.left} ${optClass(recipe.filenameTemplate === t.template)}`}
             >
               {t.label}
-            </button>
+            </Button>
           ))}
-          <input
-            type="text"
+          <TextInput
             value={recipe.filenameTemplate}
             placeholder="{filename}"
             aria-label="Filename template"
-            onChange={(e) => change({ filenameTemplate: e.target.value })}
-            className={`${cls.textInput} ${cls.code}`}
+            title={`Variables: ${TEMPLATE_VARIABLES.map((v) => `{${v}}`).join(" ")}`}
+            className={cls.code}
+            onChange={(filenameTemplate) => change({ filenameTemplate })}
           />
         </div>
-        <p className={`${cls.note} ${cls.hint}`}>
-          Variables: <span className={cls.code}>{TEMPLATE_VARIABLES.map((v) => `{${v}}`).join(" ")}</span>
-        </p>
         <p className={`${cls.note} ${cls.hintClose}`}>
           Example: <span className={`${cls.dest} ${cls.code}`}>{exampleFilename(recipe.filenameTemplate, example ?? SAMPLE, format)}</span>
         </p>
