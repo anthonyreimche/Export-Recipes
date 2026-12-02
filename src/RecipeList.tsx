@@ -80,10 +80,7 @@ export function RecipeList({
   return (
     <Panel title="Recipes">
       {recipes.length === 0 ? (
-        <p className={cls.note}>
-          No recipes yet. A recipe keeps a format, size, folder and file name; tick several to export the selection with
-          each of them in one pass.
-        </p>
+        <p className={cls.note}>No recipes yet.</p>
       ) : (
         <div className={cls.stack}>
           {recipes.map((r, i) => (
@@ -152,12 +149,19 @@ export function RecipeList({
             <Button type="submit" size="sm" disabled={name.trim() === "" || error !== null}>
               Save
             </Button>
+            <Button variant="ghost" size="sm" onClick={() => setNaming(null)} aria-label="Cancel naming" title="Cancel">
+              {"×"}
+            </Button>
           </form>
           {error && <p className={`${cls.note} ${cls.hintClose}`}>{error}</p>}
         </>
       ) : (
         <div className={cls.tools}>
-          <Button size="sm" onClick={() => openNaming({ mode: "new" }, "")}>
+          <Button
+            size="sm"
+            onClick={() => openNaming({ mode: "new" }, "")}
+            title="A recipe keeps a format, size, folder and file name. Tick several to export the selection with each of them in one pass."
+          >
             New...
           </Button>
           <Button size="sm" onClick={() => selected && duplicate(selected)} disabled={!selected}>

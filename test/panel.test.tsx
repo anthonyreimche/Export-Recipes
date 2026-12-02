@@ -79,10 +79,23 @@ async function ready(extra: Partial<Recipe>[] = [{}, {}]) {
 }
 
 describe("the recipe list", () => {
-  it("explains recipes while there are none", () => {
+  it("says there are none yet, and explains recipes in the New... tooltip", () => {
     mount();
-    expect(screen.getByText(/^No recipes yet\./)).not.toBeNull();
+    expect(screen.getByText("No recipes yet.")).not.toBeNull();
+    expect(button("New...").title).toBe(
+      "A recipe keeps a format, size, folder and file name. Tick several to export the selection with each of them in one pass.",
+    );
     expect(screen.queryByRole("region", { name: "Format" })).toBeNull();
+  });
+
+  it("closes the name field from its Cancel button without adding a recipe", async () => {
+    const rig = mount({ recipes: [stock("web", "Web")] });
+    await click("New...");
+    fireEvent.change(screen.getByRole("textbox", { name: "Recipe name" }), { target: { value: "Print" } });
+    await click("Cancel naming");
+    expect(screen.queryByRole("textbox", { name: "Recipe name" })).toBeNull();
+    expect(button("New...")).not.toBeNull();
+    expect(stored(rig).map((r) => r.name)).toEqual(["Web"]);
   });
 
   it("adds a named recipe from the Preferences defaults, ticked and picked for editing", async () => {
@@ -187,6 +200,13 @@ describe("editing a recipe", () => {
     const [web, archive] = stored(rig);
     expect(archive).toMatchObject({ format: "image/tiff", tiffBitDepth: 8, longEdge: 2048, colorSpace: "adobe-rgb", sharpenAmount: 40 });
     expect(web).toEqual(stock("web", "Web"));
+  });
+
+  it("puts the long-edge tooltip on core's resolution control itself", () => {
+    mount({ recipes: [stock("web", "Web")] });
+    const control = button("Original").parentElement;
+    expect(control?.title).toBe("Long edge. Output is capped at the largest decodable size.");
+    expect(control?.parentElement?.tagName).toBe("SECTION");
   });
 
   it("shows Quality for JPEG and WebP only, and each format's own bit depth", () => {
@@ -493,11 +513,9 @@ describe("a run", () => {
     expect(rig.exports[1].signal?.aborted).toBe(false);
   });
 
-  it("says in Privacy what the Preferences let through", () => {
-    const rig = mount();
-    fireEvent.click(button("Privacy"));
-    expect(screen.getByText(/^Exports carry no EXIF or location metadata\./)).not.toBeNull();
-    act(() => rig.prefs.setState({ exportIncludeMetadata: true }));
-    expect(screen.getByText(/GPS location is stripped/)).not.toBeNull();
+  it("adds no Privacy section of explanatory text", () => {
+    mount();
+    expect(screen.queryByRole("button", { name: "Privacy" })).toBeNull();
+    expect(screen.queryByText(/EXIF|nothing leaves your device/)).toBeNull();
   });
 });

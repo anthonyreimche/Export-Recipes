@@ -1,9 +1,9 @@
 // A stand-in Safelight API over real React and zustand, with only what this
 // extension uses: reading any other member throws, naming it. The catalogue,
 // Preferences and registry are real stores; Panel, Slider, ResolutionControl,
-// Button, Select, Toggle, TextInput and SegmentedControl are small accessible
-// stand-ins for core's components (the segmented control marks its chosen
-// option with aria-pressed so tests can read it); describeResult is core's
+// Button, Select, Toggle, TextInput, SegmentedControl, Field and Stack are
+// small accessible stand-ins for core's components (the segmented control marks
+// its chosen option with aria-pressed so tests can read it); describeResult is core's
 // wording of a finished export (src/modules/export/export-image.ts);
 // `api.export`, `api.project` and the confirm dialogue record their calls and
 // answer with what the test queued; kept folders live in `kept`, by token. `api.settings` is one in-memory record that
@@ -22,14 +22,17 @@ import type {
   ExportProgress,
   ExportResult,
   ExportSettings,
+  FieldProps,
   KeptDirectory,
   PanelContribution,
   PanelProps,
+  ResolutionControlProps,
   RegistryState,
   SafelightAPI,
   SegmentedControlProps,
   SelectProps,
   SliderProps,
+  StackProps,
   StylesheetContribution,
   TextInputProps,
   ToggleProps,
@@ -226,10 +229,10 @@ function FakeSlider({ label, ariaLabel, value, min, max, step, onChange }: Slide
   });
 }
 
-function FakeResolutionControl({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+function FakeResolutionControl({ value, onChange, title }: ResolutionControlProps) {
   const option = (v: number | null, label: string) =>
     React.createElement("button", { key: label, "aria-pressed": value === v, onClick: () => onChange(v) }, label);
-  return React.createElement("div", null, option(null, "Original"), option(2048, "2048 px"));
+  return React.createElement("div", { title }, option(null, "Original"), option(2048, "2048 px"));
 }
 
 function FakeButton({ variant: _variant, size: _size, active, full: _full, type = "button", ...rest }: ButtonProps) {
@@ -272,6 +275,14 @@ function FakeSegmentedControl({ value, onChange, options }: SegmentedControlProp
       ),
     ),
   );
+}
+
+function FakeField({ label, children }: FieldProps) {
+  return React.createElement("div", null, label != null ? React.createElement("span", null, label) : null, children);
+}
+
+function FakeStack({ children, gap, style }: StackProps) {
+  return React.createElement("div", { style: { display: "flex", flexDirection: "column", gap, ...style } }, children);
 }
 
 function FakeSelect({ value, onChange, options = [], ariaLabel }: SelectProps) {
@@ -344,12 +355,16 @@ export function fakeApi({
         sliderFill: "var(--color-slider-fill)",
         white: "var(--color-white)",
         fontCode: "var(--font-code)",
+        textXs: "var(--sl-text-xs)",
+        textSm: "var(--sl-text-sm)",
       },
       Button: FakeButton,
       Select: FakeSelect,
       Toggle: FakeToggle,
       TextInput: FakeTextInput,
       SegmentedControl: FakeSegmentedControl,
+      Field: FakeField,
+      Stack: FakeStack,
       confirmDialog: async (options: ConfirmDialogOptions) => {
         confirms.push(options);
         return confirmAnswers.shift() ?? true;

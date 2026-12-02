@@ -19,7 +19,6 @@ import { useRecipes } from "./use-recipes";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function RecipesPanel() {
-  const { Panel } = api.components;
   const { Button } = api.ui;
   const { useSettings } = api.stores;
   const targets = api.catalog.useTargetPhotos();
@@ -234,17 +233,6 @@ export function RecipesPanel() {
         )}
         {summary && <FailureList failures={summary.failures} />}
       </div>
-
-      <Panel title="Privacy" defaultOpen={false}>
-        <p className={cls.note}>
-          {includeMetadata
-            ? includeLocation
-              ? "Camera, exposure and GPS location tags are copied into exported files, as set in Preferences > Export."
-              : "Camera and exposure tags are copied into exported files; GPS location is stripped. Configured in Preferences > Export."
-            : "Exports carry no EXIF or location metadata. Metadata can be enabled in Preferences > Export."}{" "}
-          Everything is rendered locally; nothing leaves your device.
-        </p>
-      </Panel>
     </div>
   );
 }

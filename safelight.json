@@ -1,7 +1,7 @@
 {
   "id": "export-recipes",
   "name": "Export Recipes",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Named export recipes, each with its own format, size, colour space, sharpening, folder and file names. Tick several and export the selection with all of them in one pass.",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
@@ -10,5 +10,5 @@
   "keywords": ["export", "recipes", "batch export", "multiple exports", "jpeg", "tiff", "web", "proofs", "archive", "folder", "filename"],
   "repository": "anthonyreimche/Export-Recipes",
   "worksWith": ["anthonyreimche/Export"],
-  "minAppVersion": "3.2.8"
+  "minAppVersion": "3.2.9"
 }

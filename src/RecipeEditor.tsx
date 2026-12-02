@@ -49,7 +49,7 @@ export function RecipeEditor({
   example: NamedPhoto | undefined;
 }) {
   const { Panel, Slider, ResolutionControl } = api.components;
-  const { Select, Button, TextInput, SegmentedControl } = api.ui;
+  const { Select, Button, TextInput, SegmentedControl, Stack, Field } = api.ui;
 
   const rawProcessors = api.registry.use((s) => s.exportProcessors);
   const rawTemplates = api.registry.use((s) => s.filenameTemplates);
@@ -117,9 +117,12 @@ export function RecipeEditor({
       )}
 
       <Panel title="Resolution">
-        <div title="Long edge. Output is capped at the largest decodable size.">
-          <ResolutionControl variant="panel" value={recipe.longEdge} onChange={(longEdge) => change({ longEdge })} />
-        </div>
+        <ResolutionControl
+          variant="panel"
+          value={recipe.longEdge}
+          title="Long edge. Output is capped at the largest decodable size."
+          onChange={(longEdge) => change({ longEdge })}
+        />
       </Panel>
 
       <Panel title="Colour Space">
@@ -137,24 +140,26 @@ export function RecipeEditor({
       </Panel>
 
       <Panel title="Output Sharpening" defaultOpen={false}>
-        <Slider
-          label="Amount"
-          value={recipe.sharpenAmount}
-          min={SHARPEN_AMOUNT.min}
-          max={SHARPEN_AMOUNT.max}
-          step={1}
-          defaultValue={SHARPEN_AMOUNT.default}
-          onChange={(sharpenAmount) => change({ sharpenAmount })}
-        />
-        <Slider
-          label="Radius"
-          value={recipe.sharpenRadius}
-          min={SHARPEN_RADIUS.min}
-          max={SHARPEN_RADIUS.max}
-          step={0.1}
-          defaultValue={SHARPEN_RADIUS.default}
-          onChange={(sharpenRadius) => change({ sharpenRadius })}
-        />
+        <Stack gap={2}>
+          <Slider
+            label="Amount"
+            value={recipe.sharpenAmount}
+            min={SHARPEN_AMOUNT.min}
+            max={SHARPEN_AMOUNT.max}
+            step={1}
+            defaultValue={SHARPEN_AMOUNT.default}
+            onChange={(sharpenAmount) => change({ sharpenAmount })}
+          />
+          <Slider
+            label="Radius"
+            value={recipe.sharpenRadius}
+            min={SHARPEN_RADIUS.min}
+            max={SHARPEN_RADIUS.max}
+            step={0.1}
+            defaultValue={SHARPEN_RADIUS.default}
+            onChange={(sharpenRadius) => change({ sharpenRadius })}
+          />
+        </Stack>
       </Panel>
 
       <Panel title="Destination">
@@ -175,15 +180,17 @@ export function RecipeEditor({
             </>
           )}
         </p>
-        <label className={`${cls.stack} ${cls.hint}`}>
-          <span className={cls.fieldLabel}>Subfolder</span>
-          <TextInput
-            value={recipe.subfolder}
-            placeholder="None"
-            title="Made inside the folder if it isn't there. Use / for a folder inside another."
-            onChange={(subfolder) => change({ subfolder })}
-          />
-        </label>
+        <div className={cls.hint}>
+          <Field label="Subfolder">
+            <TextInput
+              aria-label="Subfolder"
+              value={recipe.subfolder}
+              placeholder="None"
+              title="Made inside the folder if it isn't there. Use / for a folder inside another."
+              onChange={(subfolder) => change({ subfolder })}
+            />
+          </Field>
+        </div>
         {subError && <p className={`${cls.note} ${cls.hintClose}`}>{subError}</p>}
         {folderPath && (
           <Button size="sm" full onClick={() => void api.project.reveal(folderPath)}>
@@ -231,21 +238,23 @@ export function RecipeEditor({
         const otherFields = fields.filter((f) => !isEnabledField(f));
         return (
           <Panel key={proc.id} title={proc.label} defaultOpen={false}>
-            {enabledField && (
-              <ProcessorFieldRow
-                field={enabledField}
-                value={values.enabled}
-                onChange={(v) => setProcField(proc.id, "enabled", v)}
-              />
-            )}
-            {otherFields.map((field) => (
-              <ProcessorFieldRow
-                key={field.key}
-                field={field}
-                value={values[field.key]}
-                onChange={(v) => setProcField(proc.id, field.key, v)}
-              />
-            ))}
+            <Stack gap={2}>
+              {enabledField && (
+                <ProcessorFieldRow
+                  field={enabledField}
+                  value={values.enabled}
+                  onChange={(v) => setProcField(proc.id, "enabled", v)}
+                />
+              )}
+              {otherFields.map((field) => (
+                <ProcessorFieldRow
+                  key={field.key}
+                  field={field}
+                  value={values[field.key]}
+                  onChange={(v) => setProcField(proc.id, field.key, v)}
+                />
+              ))}
+            </Stack>
             {fields.length === 0 && <p className={cls.empty}>No settings.</p>}
           </Panel>
         );

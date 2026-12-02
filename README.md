@@ -70,7 +70,7 @@ written out.
 
 ## Needs
 
-Safelight 3.2.4 or later.
+Safelight 3.2.9 or later.
 
 ## Development
 

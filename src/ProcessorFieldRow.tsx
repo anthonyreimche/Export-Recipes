@@ -4,7 +4,6 @@
 
 import { React, api } from "./rt";
 import type { ExportProcessorField } from "./safelight";
-import { cls } from "./styles";
 
 /** One settings field of an export processor, drawn with the app's own
  *  controls (toggles, sliders, text inputs, segmented selects). */
@@ -14,11 +13,13 @@ export function ProcessorFieldRow({
   onChange,
 }: {
   field: ExportProcessorField;
+  // Core's ProcessorSettings values are unknown: another extension declares
+  // these fields, and each branch below narrows by field.type before use.
   value: unknown;
   onChange: (v: unknown) => void;
 }) {
   const { Slider } = api.components;
-  const { Toggle, TextInput, SegmentedControl } = api.ui;
+  const { Toggle, TextInput, SegmentedControl, Field } = api.ui;
 
   if (field.type === "boolean") {
     const checked = typeof value === "boolean" ? value : field.default;
@@ -43,18 +44,16 @@ export function ProcessorFieldRow({
   if (field.type === "string") {
     const str = typeof value === "string" ? value : field.default;
     return (
-      <label className={cls.stack}>
-        <span className={cls.fieldLabel}>{field.label}</span>
-        <TextInput value={str} placeholder={field.placeholder} onChange={onChange} />
-      </label>
+      <Field label={field.label}>
+        <TextInput aria-label={field.label} value={str} placeholder={field.placeholder} onChange={onChange} />
+      </Field>
     );
   }
 
   const sel = typeof value === "string" ? value : field.default;
   return (
-    <div className={cls.stack}>
-      <span className={cls.fieldLabel}>{field.label}</span>
+    <Field label={field.label}>
       <SegmentedControl size="sm" value={sel} onChange={onChange} options={field.options} />
-    </div>
+    </Field>
   );
 }
