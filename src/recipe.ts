@@ -7,6 +7,7 @@
 // settings, which persist across sessions and projects and reach every window.
 
 import type { AppSettings, ColorSpaceId, ExportFormat, ProcessorSettings } from "./safelight";
+import { english, type Translate } from "./text";
 
 /** The key the recipe list is stored under in `api.settings`. */
 export const RECIPES_KEY = "recipes";
@@ -181,11 +182,11 @@ const nameKey = (name: string) => name.trim().toLocaleLowerCase();
 
 /** Why `name` can't name a recipe, or null when it can. `ownId` is the recipe
  *  being renamed, which may keep its own name. */
-export function recipeNameError(name: string, recipes: Recipe[], ownId?: string): string | null {
+export function recipeNameError(name: string, recipes: Recipe[], ownId?: string, t: Translate = english): string | null {
   const trimmed = name.trim();
-  if (trimmed === "") return "Name the recipe.";
+  if (trimmed === "") return t("Name the recipe.");
   if (recipes.some((r) => r.id !== ownId && nameKey(r.name) === nameKey(trimmed))) {
-    return `A recipe named "${trimmed}" already exists.`;
+    return t('A recipe named "{name}" already exists.', { name: trimmed });
   }
   return null;
 }
@@ -200,14 +201,14 @@ export function uniqueRecipeName(base: string, recipes: Recipe[]): string {
 }
 
 /** The list with a copy of recipe `id` right after it, named "<name> copy". */
-export function duplicateRecipe(recipes: Recipe[], id: string, newId: string): Recipe[] {
+export function duplicateRecipe(recipes: Recipe[], id: string, newId: string, t: Translate = english): Recipe[] {
   const at = recipes.findIndex((r) => r.id === id);
   if (at < 0) return recipes;
   const source = recipes[at];
   const copy: Recipe = {
     ...structuredClone(source),
     id: newId,
-    name: uniqueRecipeName(`${source.name} copy`, recipes),
+    name: uniqueRecipeName(t("{name} copy", { name: source.name }), recipes),
   };
   return [...recipes.slice(0, at + 1), copy, ...recipes.slice(at + 1)];
 }

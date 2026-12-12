@@ -68,9 +68,13 @@ Batch Tools copies a photo's *develop* settings (its edit recipe) onto other
 photos. Export Recipes don't touch edits: they only decide how photos are
 written out.
 
+## Languages
+
+From 1.2.0, on Safelight 3.2.11 or newer, the panel follows Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. An export processor's own settings show as its extension words them, and a recipe's name stays as you typed it.
+
 ## Needs
 
-Safelight 3.2.9 or later.
+Safelight 3.2.11 or later.
 
 ## Development
 

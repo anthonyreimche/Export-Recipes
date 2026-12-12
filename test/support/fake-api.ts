@@ -37,6 +37,7 @@ import type {
   TextInputProps,
   ToggleProps,
 } from "../../src/safelight";
+import en from "../../locales/en.json";
 
 type FakeCatalog = Pick<CatalogState, "photos" | "selectedIds" | "activePhotoId">;
 type FakeSettings = Pick<
@@ -177,6 +178,23 @@ export interface Rig {
   confirms: ConfirmDialogOptions[];
   /** What the next confirm dialogues answer, in turn; none left answers yes. */
   confirmAnswers: boolean[];
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
+}
+
+/** A locale file's message: text, or plural forms picked by `count`. */
+export type Message = string | Readonly<{ other: string } & Partial<Record<string, string>>>;
+
+/** Fills `{name}` placeholders and picks a plural form the way core does. */
+function format(message: Message, values: Readonly<Record<string, string | number>> | undefined, language: string): string {
+  const count = values?.count;
+  const text =
+    typeof message === "string"
+      ? message
+      : typeof count === "number"
+        ? (message[`=${count}`] ?? message[new Intl.PluralRules(language).select(count)] ?? message.other)
+        : message.other;
+  return text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 }
 
 function emptyRegistry(): RegistryState {
@@ -300,6 +318,8 @@ export function fakeApi({
   prefs = {},
   stored = {},
   kept: keptBefore = {},
+  language = "en",
+  messages = {},
 }: {
   photos?: CatalogPhoto[];
   selected?: string[];
@@ -308,7 +328,16 @@ export function fakeApi({
   stored?: Record<string, unknown>;
   /** Folders kept in an earlier session, by token. */
   kept?: Record<string, KeptEntry>;
+  language?: string;
+  /** The language's locale file; a key it lacks falls back to en.json, then to the key. */
+  messages?: Readonly<Record<string, Message>>;
 } = {}): Rig {
+  const asked = new Set<string>();
+  const english: Readonly<Record<string, Message>> = en;
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return format(messages[key] ?? english[key] ?? key, values, language);
+  };
   const panels: PanelContribution[] = [];
   const stylesheets: StylesheetContribution[] = [];
   const exports: ExportRun[] = [];
@@ -344,6 +373,13 @@ export function fakeApi({
     react: React,
     registerPanel: (c: PanelContribution) => void panels.push(c),
     registerStylesheet: (c: StylesheetContribution) => void stylesheets.push(c),
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
+    },
     ui: {
       tokens: {
         surface2: "var(--color-surface-2)",
@@ -455,6 +491,7 @@ export function fakeApi({
     reveals,
     confirms,
     confirmAnswers,
+    asked,
   };
 }
 

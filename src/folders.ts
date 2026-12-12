@@ -10,6 +10,7 @@
 
 import { subfolderKey, subfolderSegments } from "./naming";
 import { folderTokens, type Recipe } from "./recipe";
+import { english, type Translate } from "./text";
 import type { KeptDirectory } from "./safelight";
 
 /** Where a recipe stands with its folder: one to write into, one still being
@@ -47,19 +48,19 @@ export const writable = (state: FolderState): boolean =>
 
 /** Why the recipe has no folder to write into, as a clause ("the folder D:\Out
  *  can't be written to"), or null when it has one. */
-export function folderReason(recipe: Recipe, state: FolderState): string | null {
-  const where = recipe.folder?.path ?? recipe.folder?.name ?? "";
+export function folderReason(recipe: Recipe, state: FolderState, t: Translate = english): string | null {
+  const folder = recipe.folder?.path ?? recipe.folder?.name ?? "";
   switch (state.kind) {
     case "none":
-      return "no folder chosen yet";
+      return t("no folder chosen yet");
     case "gone":
-      return `the folder ${where} isn't there any more, or its drive isn't connected`;
+      return t("the folder {folder} isn't there any more, or its drive isn't connected", { folder });
     case "unwritable":
-      return `the folder ${where} can't be written to`;
+      return t("the folder {folder} can't be written to", { folder });
     case "unknown":
-      return `its folder ${where} needs choosing again`;
+      return t("its folder {folder} needs choosing again", { folder });
     case "unopened":
-      return `its folder ${where} couldn't be opened just now`;
+      return t("its folder {folder} couldn't be opened just now", { folder });
     default:
       return null;
   }

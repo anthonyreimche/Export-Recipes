@@ -1,0 +1,18 @@
+{
+  "{count} photos": {
+    "one": "{count} photo",
+    "other": "{count} photos"
+  },
+  "{count} recipes": {
+    "one": "{count} recipe",
+    "other": "{count} recipes"
+  },
+  "{count} files": {
+    "one": "{count} file",
+    "other": "{count} files"
+  },
+  "{words} aren't variables, so they are written as they are.": {
+    "one": "{words} isn't a variable, so it is written as it is.",
+    "other": "{words} aren't variables, so they are written as they are."
+  }
+}

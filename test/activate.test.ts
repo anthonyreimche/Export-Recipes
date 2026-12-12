@@ -55,7 +55,7 @@ describe("activate", () => {
     expect(pkg.version).toBe(manifest.version);
   });
 
-  it("asks for the Safelight that has the text tokens and the resolution tooltip", () => {
-    expect(manifest.minAppVersion).toBe("3.2.9");
+  it("asks for the Safelight that reads its languages", () => {
+    expect(manifest.minAppVersion).toBe("3.2.11");
   });
 });

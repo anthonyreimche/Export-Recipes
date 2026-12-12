@@ -16,11 +16,10 @@ import { exportSettingsFor, planJobs, runRecipes, runStatus, type PlannedJob, ty
 import { cls } from "./styles";
 import { useRecipes } from "./use-recipes";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 export function RecipesPanel() {
   const { Button } = api.ui;
   const { useSettings } = api.stores;
+  const t = api.i18n.useT();
   const targets = api.catalog.useTargetPhotos();
   // Metadata embedding is a Preferences-only opt-in, as for the Export panel.
   const includeMetadata = useSettings((s) => s.exportIncludeMetadata);
@@ -57,7 +56,7 @@ export function RecipesPanel() {
   const runnable = ticked.filter((r) => writable(stateOf(r)));
   const folderNotes = ticked.flatMap((recipe) => {
     const state = stateOf(recipe);
-    const reason = folderReason(recipe, state);
+    const reason = folderReason(recipe, state, t);
     return reason === null ? [] : [{ recipe, reason, retried: writable(state) }];
   });
   const badSubfolder = ticked.filter((r) => subfolderError(r.subfolder) !== null);
@@ -111,10 +110,10 @@ export function RecipesPanel() {
       const entries = ticked.map((recipe) => {
         const job = planned.get(recipe.id);
         if (job) return { recipe, folder: job.folder, settings: exportSettingsFor(recipe, prefs, job.numbered) };
-        return { recipe, reason: folderReason(recipe, folderStateOf(recipe, fresh)) ?? "no folder chosen yet" };
+        return { recipe, reason: folderReason(recipe, folderStateOf(recipe, fresh), api.i18n.t) ?? api.i18n.t("no folder chosen yet") };
       });
       const done = await runRecipes(
-        { exportPhotos: api.export.exportPhotos, pathOf: api.project.pathOf, describeResult: api.export.describeResult },
+        { exportPhotos: api.export.exportPhotos, pathOf: api.project.pathOf, describeResult: api.export.describeResult, t: api.i18n.t },
         targets,
         entries,
         setProgress,
@@ -123,7 +122,7 @@ export function RecipesPanel() {
       setSummary(done);
       setStatus(runStatus(done, api.export.describeResult));
     } catch (e) {
-      setStatus(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
+      setStatus(api.i18n.t("Export failed: {message}", { message: e instanceof Error ? e.message : String(e) }));
     } finally {
       runRef.current = null;
       setBusy(false);
@@ -139,14 +138,18 @@ export function RecipesPanel() {
 
   const summaryLine =
     targets.length === 0
-      ? "Select one or more photos in the Library to export."
+      ? t("Select one or more photos in the Library to export.")
       : ticked.length === 0
-        ? "Tick one or more recipes to export with."
-        : `${plural(targets.length, "photo")} with ${plural(runnable.length, "recipe")}: ${plural(files, "file")}.`;
+        ? t("Tick one or more recipes to export with.")
+        : t("{photos} with {recipes}: {files}.", {
+            photos: t("{count} photos", { count: targets.length }),
+            recipes: t("{count} recipes", { count: runnable.length }),
+            files: t("{count} files", { count: files }),
+          });
 
   const chooseLink = (recipe: Recipe) => (
-    <Button variant="ghost" size="sm" onClick={() => void chooseFolder(recipe)} aria-label={`Choose the folder for ${recipe.name}`}>
-      Choose...
+    <Button variant="ghost" size="sm" onClick={() => void chooseFolder(recipe)} aria-label={t("Choose the folder for {recipe}", { recipe: recipe.name })}>
+      {t("Choose...")}
     </Button>
   );
 
@@ -170,37 +173,43 @@ export function RecipesPanel() {
         {targets.length > 0 &&
           folderNotes.map(({ recipe: r, reason, retried }) => (
             <p key={r.id} className={`${cls.note} ${cls.hintClose}`}>
-              {`${r.name}: ${reason}${retried ? "; Export tries it again." : ", so it won't export."}`} {chooseLink(r)}
+              {t(retried ? "{recipe}: {reason}; Export tries it again." : "{recipe}: {reason}, so it won't export.", { recipe: r.name, reason })}{" "}
+              {chooseLink(r)}
             </p>
           ))}
         {badSubfolder.map((r) => (
           <p key={r.id} className={`${cls.note} ${cls.hintClose}`}>
-            {r.name}: {subfolderError(r.subfolder)}
+            {t("{recipe}: {text}", { recipe: r.name, text: subfolderError(r.subfolder, t) ?? "" })}
           </p>
         ))}
         {plan
           .filter((j) => j.clashesWith)
           .map((j) => (
             <p key={j.recipe.id} className={`${cls.note} ${cls.hintClose}`}>
-              {`${j.recipe.name} writes the same names into the same folder as ${j.clashesWith?.name}, so its files get a number.`}
+              {t("{recipe} writes the same names into the same folder as {other}, so its files get a number.", {
+                recipe: j.recipe.name,
+                other: j.clashesWith?.name ?? "",
+              })}
             </p>
           ))}
         <div className={cls.actions}>
           <Button variant="primary" full onClick={() => void handleRun()} disabled={!canRun}>
             {busy && progress
-              ? `Exporting ${progress.done}/${progress.total}...`
+              ? t("Exporting {done}/{total}...", { done: progress.done, total: progress.total })
               : files > 0
-                ? `Export ${files}`
-                : "Export"}
+                ? t("Export {count}", { count: files })
+                : t("Export")}
           </Button>
           {busy && (
             <Button size="sm" onClick={cancelRun} disabled={cancelling}>
-              Cancel
+              {t("Cancel")}
             </Button>
           )}
         </div>
         {busy && progress && (
-          <p className={`${cls.note} ${cls.hint}`}>{`Exporting with ${progress.recipe} (${progress.index} of ${progress.count}).`}</p>
+          <p className={`${cls.note} ${cls.hint}`}>
+            {t("Exporting with {recipe} ({index} of {count}).", { recipe: progress.recipe, index: progress.index, count: progress.count })}
+          </p>
         )}
         {/* Kept mounted so the live region announces the first result too. */}
         <p role="status" aria-live="polite" className={status ? `${cls.status} ${cls.statusShown}` : cls.status}>
@@ -219,9 +228,9 @@ export function RecipesPanel() {
                         variant="ghost"
                         size="sm"
                         onClick={() => void api.project.reveal(revealPath)}
-                        aria-label={`Open the ${name} folder`}
+                        aria-label={t("Open the {recipe} folder", { recipe: name })}
                       >
-                        Open Folder
+                        {t("Open Folder")}
                       </Button>
                     </span>
                   )}

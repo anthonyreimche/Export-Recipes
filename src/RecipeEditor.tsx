@@ -12,6 +12,7 @@ import { ProcessorFieldRow } from "./ProcessorFieldRow";
 import { React, api } from "./rt";
 import type { ExportProcessorField } from "./safelight";
 import { cls } from "./styles";
+import type { Translate } from "./text";
 
 const BIT_DEPTHS = [
   { value: "8", label: "8-bit", title: "8-bit is smaller and universally compatible." },
@@ -27,11 +28,18 @@ const SAMPLE: NamedPhoto = { filename: "IMG_0001.RAF", rating: 0, exif: {} };
 
 const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
-function unknownNote(words: string[]): string {
-  return words.length === 1
-    ? `${words[0]} isn't a variable, so it is written as it is.`
-    : `${words.join(" and ")} aren't variables, so they are written as they are.`;
+function unknownNote(words: string[], t: Translate, language: string): string {
+  return t("{words} aren't variables, so they are written as they are.", {
+    count: words.length,
+    words: new Intl.ListFormat(language, { type: "conjunction" }).format(words),
+  });
 }
+
+/** `message` around its one `{placeholder}`: the text before it and after. */
+const around = (message: string): [string, string] => {
+  const [before, after = ""] = message.split(/\{\w+\}/);
+  return [before, after];
+};
 
 export function RecipeEditor({
   recipe,
@@ -50,6 +58,8 @@ export function RecipeEditor({
 }) {
   const { Panel, Slider, ResolutionControl } = api.components;
   const { Select, Button, TextInput, SegmentedControl, Stack, Field } = api.ui;
+  const t = api.i18n.useT();
+  const language = api.i18n.useLanguage();
 
   const rawProcessors = api.registry.use((s) => s.exportProcessors);
   const rawTemplates = api.registry.use((s) => s.filenameTemplates);
@@ -72,15 +82,17 @@ export function RecipeEditor({
       },
     });
 
-  const subError = subfolderError(recipe.subfolder);
+  const subError = subfolderError(recipe.subfolder, t);
   const unknown = unknownVariables(recipe.filenameTemplate);
   const writesTo = folder.kind === "ready" || folder.kind === "checking" ? recipe.folder : null;
   const folderPath = folder.kind === "ready" ? api.project.pathOf(folder.folder) : null;
-  const problem = folderReason(recipe, folder);
+  const problem = folderReason(recipe, folder, t);
+  const [savingBefore, savingAfter] = around(t("Saving to {folder}."));
+  const [exampleBefore, exampleAfter] = around(t("Example: {filename}"));
 
   return (
     <>
-      <Panel title="Format">
+      <Panel id="Format" title={t("Format")}>
         <SegmentedControl
           value={format}
           onChange={(v) => change({ format: FORMATS.find((f) => f.value === v)?.value ?? format })}
@@ -88,25 +100,29 @@ export function RecipeEditor({
         />
         {bandsAt8Bit && (
           <div className={cls.warning}>
-            <p className={`${cls.grow} ${cls.note}`}>ProPhoto at 8 bits can band in smooth gradients.</p>
+            <p className={`${cls.grow} ${cls.note}`}>{t("ProPhoto at 8 bits can band in smooth gradients.")}</p>
             <Button size="sm" onClick={() => change({ format: "image/tiff", tiffBitDepth: 16 })}>
-              Use 16-bit TIFF
+              {t("Use 16-bit TIFF")}
             </Button>
           </div>
         )}
       </Panel>
 
       {hasBitDepth && (
-        <Panel title="Bit Depth">
-          <SegmentedControl value={String(bitDepth)} onChange={(v) => setBitDepth(v === "16" ? 16 : 8)} options={BIT_DEPTHS} />
+        <Panel id="Bit Depth" title={t("Bit Depth")}>
+          <SegmentedControl
+            value={String(bitDepth)}
+            onChange={(v) => setBitDepth(v === "16" ? 16 : 8)}
+            options={BIT_DEPTHS.map((d) => ({ ...d, label: t(d.label), title: t(d.title) }))}
+          />
         </Panel>
       )}
 
       {hasQuality && (
-        <Panel title="Quality">
+        <Panel id="Quality" title={t("Quality")}>
           <Slider
             label=""
-            ariaLabel="Quality"
+            ariaLabel={t("Quality")}
             value={recipe.quality}
             min={QUALITY.min}
             max={QUALITY.max}
@@ -116,33 +132,33 @@ export function RecipeEditor({
         </Panel>
       )}
 
-      <Panel title="Resolution">
+      <Panel id="Resolution" title={t("Resolution")}>
         <ResolutionControl
           variant="panel"
           value={recipe.longEdge}
-          title="Long edge. Output is capped at the largest decodable size."
+          title={t("Long edge. Output is capped at the largest decodable size.")}
           onChange={(longEdge) => change({ longEdge })}
         />
       </Panel>
 
-      <Panel title="Colour Space">
+      <Panel id="Colour Space" title={t("Colour Space")}>
         <Select
           value={colorSpace}
           onChange={(v) => {
             const next = COLOR_SPACES.find((c) => c.value === v)?.value;
             if (next) change({ colorSpace: next });
           }}
-          ariaLabel="Colour space"
+          ariaLabel={t("Colour space")}
           className="w-full"
           options={COLOR_SPACES}
-          title="sRGB suits the web; Adobe RGB and ProPhoto keep a wider gamut for print."
+          title={t("sRGB suits the web; Adobe RGB and ProPhoto keep a wider gamut for print.")}
         />
       </Panel>
 
-      <Panel title="Output Sharpening" defaultOpen={false}>
+      <Panel id="Output Sharpening" title={t("Output Sharpening")} defaultOpen={false}>
         <Stack gap={2}>
           <Slider
-            label="Amount"
+            label={t("Amount")}
             value={recipe.sharpenAmount}
             min={SHARPEN_AMOUNT.min}
             max={SHARPEN_AMOUNT.max}
@@ -151,7 +167,7 @@ export function RecipeEditor({
             onChange={(sharpenAmount) => change({ sharpenAmount })}
           />
           <Slider
-            label="Radius"
+            label={t("Radius")}
             value={recipe.sharpenRadius}
             min={SHARPEN_RADIUS.min}
             max={SHARPEN_RADIUS.max}
@@ -162,31 +178,33 @@ export function RecipeEditor({
         </Stack>
       </Panel>
 
-      <Panel title="Destination">
+      <Panel id="Destination" title={t("Destination")}>
         <p className={cls.note}>
           {writesTo ? (
             <>
-              Saving to <span className={cls.dest}>{writesTo.name}</span>.{" "}
+              {savingBefore}
+              <span className={cls.dest}>{writesTo.name}</span>
+              {savingAfter}{" "}
               <Button variant="ghost" size="sm" onClick={chooseFolder}>
-                Change...
+                {t("Change...")}
               </Button>
             </>
           ) : (
             <>
-              {folder.kind === "none" ? "No folder chosen yet." : `${capitalize(problem ?? "")}.`}{" "}
+              {folder.kind === "none" ? t("No folder chosen yet.") : t("{reason}.", { reason: capitalize(problem ?? "") })}{" "}
               <Button variant="ghost" size="sm" onClick={chooseFolder}>
-                Choose...
+                {t("Choose...")}
               </Button>
             </>
           )}
         </p>
         <div className={cls.hint}>
-          <Field label="Subfolder">
+          <Field label={t("Subfolder")}>
             <TextInput
-              aria-label="Subfolder"
+              aria-label={t("Subfolder")}
               value={recipe.subfolder}
-              placeholder="None"
-              title="Made inside the folder if it isn't there. Use / for a folder inside another."
+              placeholder={t("None")}
+              title={t("Made inside the folder if it isn't there. Use / for a folder inside another.")}
               onChange={(subfolder) => change({ subfolder })}
             />
           </Field>
@@ -194,40 +212,42 @@ export function RecipeEditor({
         {subError && <p className={`${cls.note} ${cls.hintClose}`}>{subError}</p>}
         {folderPath && (
           <Button size="sm" full onClick={() => void api.project.reveal(folderPath)}>
-            Open Folder
+            {t("Open Folder")}
           </Button>
         )}
       </Panel>
 
-      <Panel title="Filename" defaultOpen={false}>
+      <Panel id="Filename" title={t("Filename")} defaultOpen={false}>
         <div className={cls.stack}>
           <Button full active={recipe.filenameTemplate === ""} onClick={() => change({ filenameTemplate: "" })}>
-            Default
+            {t("Default")}
           </Button>
-          {templates.map((t) => (
+          {templates.map((template) => (
             <Button
-              key={t.id}
+              key={template.id}
               full
-              active={recipe.filenameTemplate === t.template}
-              title={t.template}
-              onClick={() => change({ filenameTemplate: t.template })}
+              active={recipe.filenameTemplate === template.template}
+              title={template.template}
+              onClick={() => change({ filenameTemplate: template.template })}
             >
-              {t.label}
+              {template.label}
             </Button>
           ))}
           <TextInput
             value={recipe.filenameTemplate}
             placeholder="{filename}"
-            aria-label="Filename template"
-            title={`Variables: ${TEMPLATE_VARIABLES.map((v) => `{${v}}`).join(" ")}`}
+            aria-label={t("Filename template")}
+            title={t("Variables: {list}", { list: TEMPLATE_VARIABLES.map((v) => `{${v}}`).join(" ") })}
             className={cls.code}
             onChange={(filenameTemplate) => change({ filenameTemplate })}
           />
         </div>
         <p className={`${cls.note} ${cls.hintClose}`}>
-          Example: <span className={`${cls.dest} ${cls.code}`}>{exampleFilename(recipe.filenameTemplate, example ?? SAMPLE, format)}</span>
+          {exampleBefore}
+          <span className={`${cls.dest} ${cls.code}`}>{exampleFilename(recipe.filenameTemplate, example ?? SAMPLE, format)}</span>
+          {exampleAfter}
         </p>
-        {unknown.length > 0 && <p className={`${cls.note} ${cls.hintClose}`}>{unknownNote(unknown)}</p>}
+        {unknown.length > 0 && <p className={`${cls.note} ${cls.hintClose}`}>{unknownNote(unknown, t, language)}</p>}
       </Panel>
 
       {processors.map((proc) => {
@@ -237,7 +257,7 @@ export function RecipeEditor({
         const enabledField = fields.find(isEnabledField);
         const otherFields = fields.filter((f) => !isEnabledField(f));
         return (
-          <Panel key={proc.id} title={proc.label} defaultOpen={false}>
+          <Panel key={proc.id} id={proc.id} title={proc.label} defaultOpen={false}>
             <Stack gap={2}>
               {enabledField && (
                 <ProcessorFieldRow
@@ -255,7 +275,7 @@ export function RecipeEditor({
                 />
               ))}
             </Stack>
-            {fields.length === 0 && <p className={cls.empty}>No settings.</p>}
+            {fields.length === 0 && <p className={cls.empty}>{t("No settings.")}</p>}
           </Panel>
         );
       })}

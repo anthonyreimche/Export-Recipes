@@ -20,6 +20,8 @@ export function ProcessorFieldRow({
 }) {
   const { Slider } = api.components;
   const { Toggle, TextInput, SegmentedControl, Field } = api.ui;
+  // The field's text is the processor's own extension's, so it shows as that
+  // extension registered it.
 
   if (field.type === "boolean") {
     const checked = typeof value === "boolean" ? value : field.default;

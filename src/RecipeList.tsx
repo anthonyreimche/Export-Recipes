@@ -32,11 +32,12 @@ export function RecipeList({
 }) {
   const { Panel } = api.components;
   const { Button, TextInput, Toggle } = api.ui;
+  const t = api.i18n.useT();
   const [naming, setNaming] = React.useState<Naming | null>(null);
   const [name, setName] = React.useState("");
 
   const ownId = naming?.mode === "rename" ? naming.id : undefined;
-  const error = naming && name.trim() !== "" ? recipeNameError(name, recipes, ownId) : null;
+  const error = naming && name.trim() !== "" ? recipeNameError(name, recipes, ownId, t) : null;
 
   const openNaming = (next: Naming, initial: string) => {
     setNaming(next);
@@ -59,15 +60,15 @@ export function RecipeList({
 
   const duplicate = (recipe: Recipe) => {
     const id = makeRecipeId();
-    update((list) => duplicateRecipe(list, recipe.id, id));
+    update((list) => duplicateRecipe(list, recipe.id, id, t));
     onSelect(id);
   };
 
   const remove = async (recipe: Recipe) => {
     const confirmed = await api.ui.confirmDialog({
-      title: "Delete recipe",
-      message: `Delete the recipe "${recipe.name}"? Files it exported stay where they are.`,
-      confirmLabel: "Delete",
+      title: t("Delete recipe"),
+      message: t('Delete the recipe "{name}"? Files it exported stay where they are.', { name: recipe.name }),
+      confirmLabel: t("Delete"),
       variant: "danger",
     });
     if (!confirmed) return;
@@ -78,14 +79,14 @@ export function RecipeList({
     update((list) => list.map((r) => (r.id === recipe.id ? { ...r, ticked } : r)));
 
   return (
-    <Panel title="Recipes">
+    <Panel id="Recipes" title={t("Recipes")}>
       {recipes.length === 0 ? (
-        <p className={cls.note}>No recipes yet.</p>
+        <p className={cls.note}>{t("No recipes yet.")}</p>
       ) : (
         <div className={cls.stack}>
           {recipes.map((r, i) => (
             <div key={r.id} className={cls.recipeRow}>
-              <Toggle checked={r.ticked} onChange={(ticked) => tick(r, ticked)} ariaLabel={`Export with ${r.name}`} />
+              <Toggle checked={r.ticked} onChange={(ticked) => tick(r, ticked)} ariaLabel={t("Export with {recipe}", { recipe: r.name })} />
               <div className={cls.nameChip}>
                 <Button size="sm" full active={selected?.id === r.id} onClick={() => onSelect(r.id)}>
                   {r.name}
@@ -96,8 +97,8 @@ export function RecipeList({
                 size="sm"
                 onClick={() => update((list) => moveRecipe(list, r.id, -1))}
                 disabled={i === 0}
-                aria-label={`Move ${r.name} up`}
-                title="Move up"
+                aria-label={t("Move {recipe} up", { recipe: r.name })}
+                title={t("Move up")}
               >
                 {"↑"}
               </Button>
@@ -106,8 +107,8 @@ export function RecipeList({
                 size="sm"
                 onClick={() => update((list) => moveRecipe(list, r.id, 1))}
                 disabled={i === recipes.length - 1}
-                aria-label={`Move ${r.name} down`}
-                title="Move down"
+                aria-label={t("Move {recipe} down", { recipe: r.name })}
+                title={t("Move down")}
               >
                 {"↓"}
               </Button>
@@ -115,8 +116,8 @@ export function RecipeList({
                 variant="ghost"
                 size="sm"
                 onClick={() => void remove(r)}
-                aria-label={`Delete ${r.name}`}
-                title="Delete recipe"
+                aria-label={t("Delete {recipe}", { recipe: r.name })}
+                title={t("Delete recipe")}
               >
                 {"×"}
               </Button>
@@ -138,8 +139,8 @@ export function RecipeList({
               <TextInput
                 value={name}
                 onChange={setName}
-                placeholder="Recipe name"
-                aria-label="Recipe name"
+                placeholder={t("Recipe name")}
+                aria-label={t("Recipe name")}
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setNaming(null);
@@ -147,9 +148,9 @@ export function RecipeList({
               />
             </div>
             <Button type="submit" size="sm" disabled={name.trim() === "" || error !== null}>
-              Save
+              {t("Save")}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setNaming(null)} aria-label="Cancel naming" title="Cancel">
+            <Button variant="ghost" size="sm" onClick={() => setNaming(null)} aria-label={t("Cancel naming")} title={t("Cancel")}>
               {"×"}
             </Button>
           </form>
@@ -160,19 +161,19 @@ export function RecipeList({
           <Button
             size="sm"
             onClick={() => openNaming({ mode: "new" }, "")}
-            title="A recipe keeps a format, size, folder and file name. Tick several to export the selection with each of them in one pass."
+            title={t("A recipe keeps a format, size, folder and file name. Tick several to export the selection with each of them in one pass.")}
           >
-            New...
+            {t("New...")}
           </Button>
           <Button size="sm" onClick={() => selected && duplicate(selected)} disabled={!selected}>
-            Duplicate
+            {t("Duplicate")}
           </Button>
           <Button
             size="sm"
             onClick={() => selected && openNaming({ mode: "rename", id: selected.id }, selected.name)}
             disabled={!selected}
           >
-            Rename...
+            {t("Rename...")}
           </Button>
         </div>
       )}

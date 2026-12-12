@@ -8,6 +8,7 @@
 // export-image.ts), so the panel shows the name a file gets.
 
 import type { CatalogPhoto, ExportFormat } from "./safelight";
+import { english, type Translate } from "./text";
 
 const EXTENSION: Record<ExportFormat, string> = {
   "image/jpeg": "jpg",
@@ -92,10 +93,10 @@ export function subfolderKey(subfolder: string): string {
 }
 
 /** Why a subfolder can't be made, or null when it can. */
-export function subfolderError(subfolder: string): string | null {
+export function subfolderError(subfolder: string, t: Translate = english): string | null {
   const segments = subfolderSegments(subfolder);
-  if (segments.some((s) => s === "." || s === "..")) return 'A subfolder can\'t be "." or "..".';
-  if (segments.some((s) => /[:*?"<>|\u0000-\u001f]/.test(s))) return 'A subfolder name can\'t contain : * ? " < > |.';
-  if (segments.some((s) => s.endsWith("."))) return "A subfolder name can't end with a dot.";
+  if (segments.some((s) => s === "." || s === "..")) return t('A subfolder can\'t be "." or "..".');
+  if (segments.some((s) => /[:*?"<>|\u0000-\u001f]/.test(s))) return t('A subfolder name can\'t contain : * ? " < > |.');
+  if (segments.some((s) => s.endsWith("."))) return t("A subfolder name can't end with a dot.");
   return null;
 }

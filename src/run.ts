@@ -13,6 +13,7 @@ import { openSubfolder, sameDestination } from "./folders";
 import { namesMatch } from "./naming";
 import type { Recipe } from "./recipe";
 import type { CatalogPhoto, ExportJob, ExportPhotosOptions, ExportProgress, ExportResult, ExportSettings } from "./safelight";
+import { english, type Translate } from "./text";
 
 /** The metadata Preferences, which every export follows (Preferences ▸ Export). */
 export interface MetadataPrefs {
@@ -136,6 +137,8 @@ export interface RunDeps {
   ) => Promise<ExportResult[]>;
   pathOf: PathOf;
   describeResult: (result: ExportResult) => string;
+  /** Words the recipes' lines in the language in use; English without it. */
+  t?: Translate;
 }
 
 /** core's wording for the one stop no other folder helps with. */
@@ -173,12 +176,13 @@ export async function runRecipes(
   }
   // In list order, whether the recipe ran or not.
   const outcomes: (RecipeOutcome | undefined)[] = entries.map(() => undefined);
+  const t = deps.t ?? english;
   const fail = (recipe: Recipe, line: string, needsFolder: boolean): RecipeOutcome => {
     summary.failed += photos.length;
     return {
       recipeId: recipe.id,
       name: recipe.name,
-      line: `${recipe.name}: ${line}`,
+      line: t("{recipe}: {text}", { recipe: recipe.name, text: line }),
       exported: 0,
       notExported: photos.length,
       revealPath: null,
@@ -189,13 +193,17 @@ export async function runRecipes(
   const running: { job: RunJob; dir: FileSystemDirectoryHandle; at: number }[] = [];
   for (const [at, entry] of entries.entries()) {
     if ("reason" in entry) {
-      outcomes[at] = fail(entry.recipe, `Not exported: ${entry.reason}.`, true);
+      outcomes[at] = fail(entry.recipe, t("Not exported: {reason}.", { reason: entry.reason }), true);
       continue;
     }
     try {
       running.push({ job: entry, dir: await openSubfolder(entry.folder, entry.recipe.subfolder), at });
     } catch (e) {
-      outcomes[at] = fail(entry.recipe, `The subfolder ${entry.recipe.subfolder.trim()} can't be made: ${message(e)}`, true);
+      outcomes[at] = fail(
+        entry.recipe,
+        t("The subfolder {subfolder} can't be made: {message}", { subfolder: entry.recipe.subfolder.trim(), message: message(e) }),
+        true,
+      );
     }
   }
 
@@ -213,20 +221,20 @@ export async function runRecipes(
         { signal },
       );
     } catch (e) {
-      for (const { job, at } of running) outcomes[at] = fail(job.recipe, `Export failed: ${message(e)}`, false);
+      for (const { job, at } of running) outcomes[at] = fail(job.recipe, t("Export failed: {message}", { message: message(e) }), false);
     }
     for (const [k, { job, dir, at }] of running.entries()) {
       const result = results?.[k];
       if (!result) continue;
       const reasons = new Map((result.failures ?? []).map((f) => [f.filename, f.reason]));
       for (const filename of result.failed) {
-        summary.failures.push({ filename: `${job.recipe.name}: ${filename}`, reason: reasons.get(filename) ?? "render failed" });
+        summary.failures.push({ filename: `${job.recipe.name}: ${filename}`, reason: reasons.get(filename) ?? t("render failed") });
       }
       const notExported = result.cancelled ? result.failed.length : photos.length - result.exported;
       outcomes[at] = {
         recipeId: job.recipe.id,
         name: job.recipe.name,
-        line: `${job.recipe.name}: ${deps.describeResult(result)}`,
+        line: t("{recipe}: {text}", { recipe: job.recipe.name, text: deps.describeResult(result) }),
         exported: result.exported,
         notExported,
         revealPath: result.exported > 0 ? deps.pathOf(dir) : null,
